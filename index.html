@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Split Slip Gaji PDF ke PNG/JPEG (Offline di Browser)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; background: #f4f6f8; color: #1f2937; }
+    .card { background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; font-size: 1.3rem; }
+    label { display: block; font-weight: 600; margin: 14px 0 6px; font-size: 0.9rem; }
+    input, select, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #d1d5db; box-sizing: border-box; font-size: 0.95rem; }
+    button { background: #2563eb; color: #fff; border: none; font-weight: 600; margin-top: 20px; cursor: pointer; }
+    button:disabled { background: #9ca3af; cursor: not-allowed; }
+    .note { font-size: 0.8rem; color: #4b5563; margin-top: 4px; }
+    #status { margin-top: 16px; font-size: 0.9rem; font-weight: 500; color: #059669; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Split Slip Gaji PDF ke Gambar</h2>
+    <p class="note">🔒 Aman: Semua proses berjalan lokal di browser. File tidak dikirim ke server.</p>
+
+    <label for="pdfFile">1. Pilih File PDF Slip Gaji</label>
+    <input type="file" id="pdfFile" accept="application/pdf">
+
+    <label for="keyword">2. Kata Kunci Sebelum Nama Karyawan (Opsional)</label>
+    <input type="text" id="keyword" placeholder="Contoh: Nama :" value="Nama :">
+    <div class="note">Kosongkan jika ingin dinamai otomatis berdasarkan nomor halaman.</div>
+
+    <label for="format">3. Format Gambar</label>
+    <select id="format">
+      <option value="image/png">PNG (Teks lebih tajam)</option>
+      <option value="image/jpeg">JPEG (Ukuran file lebih kecil)</option>
+    </select>
+
+    <button id="processBtn">Proses & Unduh ZIP</button>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    document.getElementById('processBtn').addEventListener('click', async () => {
+      const fileInput = document.getElementById('pdfFile');
+      const keyword = document.getElementById('keyword').value.trim();
+      const format = document.getElementById('format').value;
+      const ext = format === 'image/png' ? 'png' : 'jpg';
+      const status = document.getElementById('status');
+      const btn = document.getElementById('processBtn');
+
+      if (!fileInput.files.length) return alert('Pilih file PDF terlebih dahulu.');
+
+      btn.disabled = true;
+      status.textContent = 'Membaca file PDF...';
+
+      try {
+        const arrayBuffer = await fileInput.files[0].arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const zip = new JSZip();
+        const usedNames = {};
+
+        for (let i = 1; i <= pdf.numPages; i++) {
+          status.textContent = `Memproses halaman ${i} dari ${pdf.numPages}...`;
+          const page = await pdf.getPage(i);
+
+          // Ekstrak teks untuk mencari nama karyawan
+          let fileName = `Slip_${String(i).padStart(3, '0')}`;
+          if (keyword) {
+            const textContent = await page.getTextContent();
+            const fullText = textContent.items.map(item => item.str).join(' ');
+            const escapedKey = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(escapedKey + '\\s*([^\\n\\r]{2,40})', 'i');
+            const match = fullText.match(regex);
+            if (match && match[1]) {
+              // Ambil maksimal 4 kata agar tidak terlalu panjang
+              const cleanName = match[1].trim().split(/\s+/).slice(0, 4).join(' ').replace(/[\\/*?:"<>|]/g, '');
+              if (cleanName) fileName = cleanName;
+            }
+          }
+
+          // Cegah nama file kembar
+          if (usedNames[fileName]) {
+            usedNames[fileName]++;
+            fileName = `${fileName}_${usedNames[fileName]}`;
+          } else {
+            usedNames[fileName] = 1;
+          }
+
+          // Render halaman ke Canvas (skala 2.0 ~ setara 150-200 DPI)
+          const viewport = page.getViewport({ scale: 2.0 });
+          const canvas = document.createElement('canvas');
+          const context = canvas.getContext('2d');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+
+          await page.render({ canvasContext: context, viewport }).promise;
+
+          const dataUrl = canvas.toDataURL(format, 0.92);
+          const base64Data = dataUrl.split(',')[1];
+          zip.file(`${fileName}.${ext}`, base64Data, { base64: true });
+        }
+
+        status.textContent = 'Membungkus file ke dalam ZIP...';
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(zipBlob);
+        link.download = 'Slip_Gaji_Karyawan.zip';
+        link.click();
+
+        status.textContent = `Selesai! ${pdf.numPages} file gambar berhasil diunduh.`;
+      } catch (err) {
+        status.textContent = 'Terjadi kesalahan: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
