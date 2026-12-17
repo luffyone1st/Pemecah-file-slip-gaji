@@ -3,46 +3,223 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Split Slip Gaji PDF ke PNG/JPEG (Offline di Browser)</title>
+  <title>Split & Kirim Slip Gaji (Offline di Browser)</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; background: #f4f6f8; color: #1f2937; }
-    .card { background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-    h2 { margin-top: 0; font-size: 1.3rem; }
-    label { display: block; font-weight: 600; margin: 14px 0 6px; font-size: 0.9rem; }
-    input, select, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #d1d5db; box-sizing: border-box; font-size: 0.95rem; }
-    button { background: #2563eb; color: #fff; border: none; font-weight: 600; margin-top: 20px; cursor: pointer; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 820px; margin: 24px auto; padding: 14px; background: #f3f4f6; color: #1f2937; }
+    .card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 16px; }
+    h2 { margin: 0 0 6px; font-size: 1.25rem; }
+    h3 { margin: 0 0 10px; font-size: 1.05rem; }
+    label { display: block; font-weight: 600; margin: 12px 0 5px; font-size: 0.88rem; }
+    input, select, textarea, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 0.92rem; font-family: inherit; }
+    textarea { resize: vertical; min-height: 90px; }
+    button { background: #2563eb; color: #fff; border: none; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+    button:hover { opacity: 0.92; }
     button:disabled { background: #9ca3af; cursor: not-allowed; }
-    .note { font-size: 0.8rem; color: #4b5563; margin-top: 4px; }
-    #status { margin-top: 16px; font-size: 0.9rem; font-weight: 500; color: #059669; }
+    .btn-green { background: #16a34a; }
+    .btn-teal { background: #0d9488; }
+    .btn-gray { background: #4b5563; }
+    .btn-red { background: #dc2626; }
+    .btn-sm { width: auto; padding: 7px 11px; font-size: 0.82rem; border-radius: 6px; }
+    .note { font-size: 0.8rem; color: #4b5563; margin-top: 4px; line-height: 1.4; }
+    .badge-safe { display: inline-block; background: #ecfdf5; color: #065f46; padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: 500; margin-bottom: 10px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) { .row-2 { grid-template-columns: 1fr; } }
+    #status { margin-top: 12px; font-size: 0.9rem; font-weight: 600; color: #2563eb; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .search-box { margin-bottom: 12px; }
+    .slip-item { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #fafafa; }
+    .slip-item.sent { background: #f0fdf4; border-color: #86efac; }
+    .slip-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .slip-title { font-weight: 700; font-size: 0.95rem; }
+    .slip-badge { font-size: 0.75rem; padding: 3px 8px; border-radius: 99px; font-weight: 600; background: #e5e7eb; color: #374151; }
+    .slip-item.sent .slip-badge { background: #16a34a; color: #fff; }
+    .slip-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .slip-inputs input { padding: 7px 9px; font-size: 0.85rem; }
+    .slip-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .hidden { display: none; }
+    /* Modal Preview */
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
+    .modal.hidden { display: none; }
+    .modal-content { background: #fff; padding: 14px; border-radius: 10px; max-width: 95vw; max-height: 92vh; overflow: auto; text-align: center; }
+    .modal-content img { max-width: 100%; height: auto; border: 1px solid #e5e7eb; }
   </style>
 </head>
 <body>
+
+  <!-- PANEL 1: SPLIT PDF -->
   <div class="card">
-    <h2>Split Slip Gaji PDF ke Gambar</h2>
-    <p class="note">🔒 Aman: Semua proses berjalan lokal di browser. File tidak dikirim ke server.</p>
+    <h2>Split & Kirim Slip Gaji</h2>
+    <div class="badge-safe">🔒 100% Lokal di Browser — File tidak pernah diunggah ke server. Data tersimpan sementara agar tidak hilang saat pindah ke WA.</div>
 
     <label for="pdfFile">1. Pilih File PDF Slip Gaji</label>
     <input type="file" id="pdfFile" accept="application/pdf">
 
-    <label for="keyword">2. Kata Kunci Sebelum Nama Karyawan (Opsional)</label>
-    <input type="text" id="keyword" placeholder="Contoh: Nama :" value="Nama :">
-    <div class="note">Kosongkan jika ingin dinamai otomatis berdasarkan nomor halaman.</div>
+    <div class="row-2">
+      <div>
+        <label for="keyword">2. Kata Kunci Sebelum Nama (Opsional)</label>
+        <input type="text" id="keyword" placeholder="Contoh: Nama :" value="Nama :">
+        <div class="note">Kosongkan jika ingin dinamai urutan halaman.</div>
+      </div>
+      <div>
+        <label for="format">3. Format Gambar</label>
+        <select id="format">
+          <option value="image/png">PNG (Teks lebih tajam)</option>
+          <option value="image/jpeg">JPEG (Ukuran lebih ringan)</option>
+        </select>
+      </div>
+    </div>
 
-    <label for="format">3. Format Gambar</label>
-    <select id="format">
-      <option value="image/png">PNG (Teks lebih tajam)</option>
-      <option value="image/jpeg">JPEG (Ukuran file lebih kecil)</option>
-    </select>
-
-    <button id="processBtn">Proses & Unduh ZIP</button>
+    <button id="processBtn" style="margin-top: 16px;">Proses PDF Slip Gaji</button>
     <div id="status"></div>
+  </div>
+
+  <!-- PANEL 2: DAFTAR WA & TEMPLATE PESAN -->
+  <div id="waConfigCard" class="card hidden">
+    <h3>Pengaturan Kirim WhatsApp (Opsional)</h3>
+
+    <label for="waTemplate">Pesan Pengantar WA</label>
+    <input type="text" id="waTemplate" value="Halo {nama}, berikut kami kirimkan slip gaji bulan ini. Terima kasih.">
+    <div class="note">Gunakan <b>{nama}</b> untuk otomatis memanggil nama karyawan.</div>
+
+    <label for="waPaste">Copy-Paste Daftar Nomor WA dari Excel</label>
+    <textarea id="waPaste" placeholder="Contoh format 2 kolom dari Excel (Nama [Tab] No WA):&#10;Budi Santoso	081234567890&#10;Siti Aminah	085678901234&#10;&#10;Atau cukup 1 kolom nomor WA saja sesuai urutan halaman PDF."></textarea>
+
+    <div class="row-2" style="margin-top: 8px; align-items: end;">
+      <div>
+        <label for="matchMode" style="margin-top: 0;">Cara Mencocokkan Data Excel</label>
+        <select id="matchMode">
+          <option value="order">Sesuai Urutan Halaman PDF (Paling Akurat)</option>
+          <option value="name">Cocokkan Berdasarkan Nama Karyawan</option>
+        </select>
+      </div>
+      <div>
+        <button id="applyWaBtn" class="btn-teal">Terapkan Daftar WA</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL 3: DAFTAR SLIP GAJI -->
+  <div id="listCard" class="card hidden">
+    <div class="toolbar">
+      <div>
+        <h3 style="margin:0;">Daftar Slip Gaji (<span id="progressText">0 / 0 Terkirim</span>)</h3>
+      </div>
+      <div class="toolbar-actions">
+        <button id="downloadZipBtn" class="btn-sm btn-gray">📦 Unduh Semua (ZIP)</button>
+        <button id="clearDataBtn" class="btn-sm btn-red">🗑️ Hapus Data</button>
+      </div>
+    </div>
+
+    <input type="text" id="searchInput" class="search-box" placeholder="🔍 Cari nama karyawan atau nomor WA...">
+    <div id="slipList"></div>
+  </div>
+
+  <!-- MODAL PREVIEW GAMBAR -->
+  <div id="previewModal" class="modal hidden">
+    <div class="modal-content">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong id="previewTitle">Preview</strong>
+        <button id="closeModalBtn" class="btn-sm btn-red">Tutup</button>
+      </div>
+      <img id="previewImg" alt="Preview Slip Gaji">
+    </div>
   </div>
 
   <script>
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
+    // === 1. INDEXEDDB HELPER (ANTI-HILANG SAAT REFRESH DI HP) ===
+    const DB_NAME = 'SlipGajiLocalDB';
+    const STORE_NAME = 'slips';
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveAllSlips(slips) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        store.clear();
+        slips.forEach(s => store.put(s));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function updateOneSlip(slip) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(slip);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function loadAllSlips() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function clearDB() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    // === 2. STATE & UTILITIES ===
+    let allSlips = [];
+    const canShareFiles = !!(navigator.canShare && navigator.share);
+
+    function normalizePhone(raw) {
+      if (!raw) return '';
+      let num = raw.replace(/[^0-9]/g, '');
+      if (num.startsWith('0')) num = '62' + num.slice(1);
+      else if (num.startsWith('8')) num = '62' + num;
+      return num;
+    }
+
+    function getMessage(name) {
+      const tpl = document.getElementById('waTemplate').value || 'Halo {nama}, berikut slip gaji Anda.';
+      return tpl.replace(/\{nama\}/gi, name);
+    }
+
+    async function blobToPng(blob) {
+      if (blob.type === 'image/png') return blob;
+      const bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      canvas.getContext('2d').drawImage(bitmap, 0, 0);
+      return new Promise(res => canvas.toBlob(res, 'image/png'));
+    }
+
+    // === 3. PROSES PDF ===
     document.getElementById('processBtn').addEventListener('click', async () => {
       const fileInput = document.getElementById('pdfFile');
       const keyword = document.getElementById('keyword').value.trim();
@@ -59,14 +236,13 @@
       try {
         const arrayBuffer = await fileInput.files[0].arrayBuffer();
         const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        const zip = new JSZip();
         const usedNames = {};
+        const results = [];
 
         for (let i = 1; i <= pdf.numPages; i++) {
           status.textContent = `Memproses halaman ${i} dari ${pdf.numPages}...`;
           const page = await pdf.getPage(i);
 
-          // Ekstrak teks untuk mencari nama karyawan
           let fileName = `Slip_${String(i).padStart(3, '0')}`;
           if (keyword) {
             const textContent = await page.getTextContent();
@@ -75,13 +251,11 @@
             const regex = new RegExp(escapedKey + '\\s*([^\\n\\r]{2,40})', 'i');
             const match = fullText.match(regex);
             if (match && match[1]) {
-              // Ambil maksimal 4 kata agar tidak terlalu panjang
               const cleanName = match[1].trim().split(/\s+/).slice(0, 4).join(' ').replace(/[\\/*?:"<>|]/g, '');
               if (cleanName) fileName = cleanName;
             }
           }
 
-          // Cegah nama file kembar
           if (usedNames[fileName]) {
             usedNames[fileName]++;
             fileName = `${fileName}_${usedNames[fileName]}`;
@@ -89,34 +263,252 @@
             usedNames[fileName] = 1;
           }
 
-          // Render halaman ke Canvas (skala 2.0 ~ setara 150-200 DPI)
           const viewport = page.getViewport({ scale: 2.0 });
           const canvas = document.createElement('canvas');
-          const context = canvas.getContext('2d');
           canvas.width = viewport.width;
           canvas.height = viewport.height;
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
 
-          await page.render({ canvasContext: context, viewport }).promise;
+          const blob = await new Promise(res => canvas.toBlob(res, format, 0.92));
 
-          const dataUrl = canvas.toDataURL(format, 0.92);
-          const base64Data = dataUrl.split(',')[1];
-          zip.file(`${fileName}.${ext}`, base64Data, { base64: true });
+          results.push({
+            id: i,
+            name: fileName,
+            phone: '',
+            blob,
+            ext,
+            mime: format,
+            sent: false
+          });
         }
 
-        status.textContent = 'Membungkus file ke dalam ZIP...';
-        const zipBlob = await zip.generateAsync({ type: 'blob' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(zipBlob);
-        link.download = 'Slip_Gaji_Karyawan.zip';
-        link.click();
-
-        status.textContent = `Selesai! ${pdf.numPages} file gambar berhasil diunduh.`;
+        status.textContent = 'Menyimpan ke memori lokal browser...';
+        await saveAllSlips(results);
+        allSlips = results;
+        renderList();
+        status.textContent = `Selesai! ${pdf.numPages} slip gaji siap dibagikan.`;
       } catch (err) {
         status.textContent = 'Terjadi kesalahan: ' + err.message;
       } finally {
         btn.disabled = false;
       }
     });
+
+    // === 4. TERAPKAN DAFTAR WA DARI EXCEL ===
+    document.getElementById('applyWaBtn').addEventListener('click', async () => {
+      const raw = document.getElementById('waPaste').value.trim();
+      const mode = document.getElementById('matchMode').value;
+      if (!raw) return alert('Paste daftar nama/nomor WA dari Excel terlebih dahulu.');
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let matchedCount = 0;
+
+      if (mode === 'order') {
+        lines.forEach((line, idx) => {
+          if (!allSlips[idx]) return;
+          const parts = line.includes('\t') ? line.split('\t') : line.split(/[,;]/);
+          if (parts.length >= 2) {
+            const excelName = parts[0].trim().replace(/[\\/*?:"<>|]/g, '');
+            const excelPhone = normalizePhone(parts[1]);
+            if (excelName) allSlips[idx].name = excelName;
+            if (excelPhone) { allSlips[idx].phone = excelPhone; matchedCount++; }
+          } else {
+            const excelPhone = normalizePhone(parts[0]);
+            if (excelPhone) { allSlips[idx].phone = excelPhone; matchedCount++; }
+          }
+        });
+      } else {
+        const entries = lines.map(line => {
+          const parts = line.includes('\t') ? line.split('\t') : line.split(/[,;]/);
+          return {
+            name: (parts[0] || '').trim().toLowerCase(),
+            phone: normalizePhone(parts[1] || '')
+          };
+        }).filter(e => e.name && e.phone);
+
+        allSlips.forEach(slip => {
+          const slipLower = slip.name.toLowerCase();
+          const found = entries.find(e => slipLower === e.name || slipLower.includes(e.name) || e.name.includes(slipLower));
+          if (found) {
+            slip.phone = found.phone;
+            matchedCount++;
+          }
+        });
+      }
+
+      await saveAllSlips(allSlips);
+      renderList();
+      alert(`Berhasil memasangkan ${matchedCount} nomor WhatsApp.`);
+    });
+
+    // === 5. RENDER DAFTAR SLIP ===
+    function renderList() {
+      const hasData = allSlips.length > 0;
+      document.getElementById('waConfigCard').classList.toggle('hidden', !hasData);
+      document.getElementById('listCard').classList.toggle('hidden', !hasData);
+      if (!hasData) return;
+
+      const sentCount = allSlips.filter(s => s.sent).length;
+      document.getElementById('progressText').textContent = `${sentCount} / ${allSlips.length} Terkirim`;
+
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const container = document.getElementById('slipList');
+      container.innerHTML = '';
+
+      const filtered = allSlips.filter(s =>
+        s.name.toLowerCase().includes(query) || (s.phone && s.phone.includes(query))
+      );
+
+      filtered.forEach(slip => {
+        const div = document.createElement('div');
+        div.className = 'slip-item' + (slip.sent ? ' sent' : '');
+
+        div.innerHTML = `
+          <div class="slip-header">
+            <span class="slip-title">#${slip.id} — ${slip.name}</span>
+            <span class="slip-badge">${slip.sent ? '✓ Terkirim' : 'Belum Dikirim'}</span>
+          </div>
+          <div class="slip-inputs">
+            <input type="text" class="inp-name" value="${slip.name}" placeholder="Nama Karyawan">
+            <input type="tel" class="inp-phone" value="${slip.phone}" placeholder="No WA (cth: 62812...)">
+          </div>
+          <div class="slip-actions">
+            ${canShareFiles ? '<button class="btn-sm btn-green btn-share">📤 Share (HP)</button>' : ''}
+            <button class="btn-sm btn-teal btn-copy">📋 Copy Gambar</button>
+            <button class="btn-sm btn-green btn-wa">💬 Buka WA</button>
+            <button class="btn-sm btn-gray btn-preview">👁️ Lihat</button>
+            <button class="btn-sm btn-gray btn-toggle">${slip.sent ? 'Batal Tandai' : 'Tandai Selesai'}</button>
+          </div>
+        `;
+
+        // Edit Nama
+        div.querySelector('.inp-name').addEventListener('change', async e => {
+          slip.name = e.target.value.trim() || `Slip_${slip.id}`;
+          await updateOneSlip(slip);
+          renderList();
+        });
+
+        // Edit Nomor WA
+        div.querySelector('.inp-phone').addEventListener('change', async e => {
+          slip.phone = normalizePhone(e.target.value);
+          e.target.value = slip.phone;
+          await updateOneSlip(slip);
+        });
+
+        // Share HP (Web Share API)
+        const shareBtn = div.querySelector('.btn-share');
+        if (shareBtn) {
+          shareBtn.addEventListener('click', async () => {
+            try {
+              const file = new File([slip.blob], `${slip.name}.${slip.ext}`, { type: slip.mime });
+              if (!navigator.canShare({ files: [file] })) {
+                return alert('Browser ini tidak mendukung share gambar langsung. Gunakan tombol Copy Gambar + Buka WA.');
+              }
+              await navigator.share({
+                files: [file],
+                title: `Slip Gaji - ${slip.name}`,
+                text: getMessage(slip.name)
+              });
+              slip.sent = true;
+              await updateOneSlip(slip);
+              renderList();
+            } catch (err) {
+              if (err.name !== 'AbortError') alert('Gagal share: ' + err.message);
+            }
+          });
+        }
+
+        // Copy Gambar (untuk WA Web di Laptop)
+        div.querySelector('.btn-copy').addEventListener('click', async e => {
+          try {
+            const pngBlob = await blobToPng(slip.blob);
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+            const originalText = e.target.textContent;
+            e.target.textContent = '✅ Tersalin!';
+            setTimeout(() => e.target.textContent = originalText, 1500);
+          } catch (err) {
+            alert('Browser gagal menyalin gambar otomatis. Klik "Lihat" lalu klik kanan > Copy Image.');
+          }
+        });
+
+        // Buka Chat WA
+        div.querySelector('.btn-wa').addEventListener('click', async () => {
+          const msg = encodeURIComponent(getMessage(slip.name));
+          const url = slip.phone
+            ? `https://wa.me/${slip.phone}?text=${msg}`
+            : `https://wa.me/?text=${msg}`;
+          slip.sent = true;
+          await updateOneSlip(slip);
+          renderList();
+          window.open(url, '_blank');
+        });
+
+        // Preview Gambar
+        div.querySelector('.btn-preview').addEventListener('click', () => {
+          const modal = document.getElementById('previewModal');
+          const img = document.getElementById('previewImg');
+          document.getElementById('previewTitle').textContent = `${slip.name}.${slip.ext}`;
+          if (img.src) URL.revokeObjectURL(img.src);
+          img.src = URL.createObjectURL(slip.blob);
+          modal.classList.remove('hidden');
+        });
+
+        // Toggle Status
+        div.querySelector('.btn-toggle').addEventListener('click', async () => {
+          slip.sent = !slip.sent;
+          await updateOneSlip(slip);
+          renderList();
+        });
+
+        container.appendChild(div);
+      });
+    }
+
+    // === 6. AKSI GLOBAL (CARI, ZIP, HAPUS, MODAL) ===
+    document.getElementById('searchInput').addEventListener('input', renderList);
+
+    document.getElementById('closeModalBtn').addEventListener('click', () => {
+      document.getElementById('previewModal').classList.add('hidden');
+    });
+
+    document.getElementById('downloadZipBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('downloadZipBtn');
+      btn.disabled = true;
+      btn.textContent = 'Membuat ZIP...';
+      try {
+        const zip = new JSZip();
+        allSlips.forEach(s => zip.file(`${s.name}.${s.ext}`, s.blob));
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(zipBlob);
+        link.download = 'Slip_Gaji_Karyawan.zip';
+        link.click();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📦 Unduh Semua (ZIP)';
+      }
+    });
+
+    document.getElementById('clearDataBtn').addEventListener('click', async () => {
+      if (!confirm('Hapus seluruh data slip gaji dari memori browser ini?')) return;
+      await clearDB();
+      allSlips = [];
+      document.getElementById('status').textContent = 'Semua data berhasil dihapus dari browser.';
+      renderList();
+    });
+
+    // Muat ulang data tersimpan saat halaman dibuka/di-refresh
+    (async () => {
+      try {
+        allSlips = await loadAllSlips();
+        if (allSlips.length > 0) {
+          document.getElementById('status').textContent = `Memuat ulang ${allSlips.length} slip gaji yang tersimpan sebelumnya.`;
+          renderList();
+        }
+      } catch (e) {
+        console.error('IndexedDB tidak tersedia:', e);
+      }
+    })();
   </script>
 </body>
 </html>
